@@ -1,22 +1,22 @@
 <!DOCTYPE html>
-<html lang="th">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Layer Editor</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;600;700&display=swap">
+<title>Map Layer Editor</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&family=IBM+Plex+Sans+Thai:wght@400;600&display=swap">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
 /* VOICE: a quiet GIS workbench, clinical and exact
    IDEA: a surveyor's field sheet — map on top, ledger of attributes below
    PICTURE: the map itself, filling the first screen, layers drawn in metro-line colours
-   COLOUR and TYPE: white / ink, blue #0a5cff accent, amber #ffb400 for selection; IBM Plex Sans Thai
+   COLOUR and TYPE: white / ink, blue #0a5cff accent, amber #ffb400 for selection; IBM Plex Sans (+ Thai)
    LAYOUT: header bar, layer rail left, map + attribute ledger right; stacked on phones */
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0e1116);--ink:light-dark(#14171c,#e8eaee);--mut:light-dark(#5d6470,#9aa3b0);--line:light-dark(#dfe2e7,#262c36);--pane:light-dark(#f5f6f8,#151a22);--acc:#0a5cff;--sel:#ffb400;--bad:#e6261f}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans Thai",system-ui,sans-serif;overflow:hidden}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans","IBM Plex Sans Thai",system-ui,sans-serif;overflow:hidden}
 button,input,select{font:inherit;color:inherit}
 button{min-height:36px;padding:0 12px;border:1px solid var(--line);background:var(--bg);border-radius:6px;cursor:pointer;white-space:nowrap}
 button:hover{border-color:var(--acc)}button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
@@ -28,17 +28,19 @@ button:disabled{opacity:.45;cursor:default}
 <body>
 <style>
 .app{display:grid;grid-template-rows:56px minmax(0,1fr);height:100%}
-header{display:flex;align-items:center;gap:10px;padding:0 14px;border-bottom:1px solid var(--line)}
-header h1{font-size:18px;margin:0 auto 0 0;font-weight:700;letter-spacing:-.01em}
+header{display:flex;align-items:center;gap:8px;padding:0 14px;border-bottom:1px solid var(--line)}
+header h1{font-size:18px;margin:0 auto 0 0;font-weight:700;letter-spacing:-.01em;white-space:nowrap}
 header h1 i{font-style:normal;color:var(--acc)}
-.body{display:grid;grid-template-columns:250px minmax(0,1fr);min-height:0}
+header select{height:36px;border:1px solid var(--line);border-radius:6px;background:var(--bg);padding:0 8px}
+.body{display:grid;grid-template-columns:260px minmax(0,1fr);min-height:0}
 aside{border-right:1px solid var(--line);background:var(--pane);overflow:auto;padding:12px}
-aside h2{font-size:13px;color:var(--mut);margin:4px 0 8px;font-weight:600}
+aside h2{font-size:13px;color:var(--mut);margin:4px 0 8px;font-weight:600;display:flex;align-items:center;justify-content:space-between}
+aside h2 button{min-height:28px;font-size:13px;padding:0 8px}
 .ly{display:flex;align-items:center;gap:8px;padding:8px;border-radius:6px;cursor:pointer;border:1px solid transparent}
 .ly.on{background:var(--bg);border-color:var(--line)}
-.ly .sw{width:14px;height:14px;border-radius:3px;flex:none}
+.ly .sw{width:18px;height:18px;border-radius:4px;flex:none;border:2px solid;cursor:pointer}
 .ly .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ly small{color:var(--mut)}.ly .dt{color:var(--sel);font-weight:700}
+.ly small{color:var(--mut)}.ly .dt{color:#b07800;font-weight:700}
 .ly input{width:18px;height:18px;margin:0}
 .ly .x{min-height:28px;padding:0 6px;border:0;background:none;color:var(--mut)}
 .drop{margin-top:12px;border:1.5px dashed var(--line);border-radius:8px;padding:14px;text-align:center;color:var(--mut);font-size:13px}
@@ -47,24 +49,39 @@ aside h2{font-size:13px;color:var(--mut);margin:4px 0 8px;font-weight:600}
 #map{background:light-dark(#eef1f4,#1b2028)}
 .grip{background:var(--line);cursor:row-resize}
 .note{position:absolute;z-index:500;left:10px;bottom:10px;max-width:340px;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 10px;font-size:13px;color:var(--mut)}
+.drawbar{position:absolute;z-index:600;top:10px;left:56px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:5px;box-shadow:0 2px 8px #0002;max-width:calc(100% - 70px)}
+.drawbar button{min-height:32px;padding:0 10px;font-size:13.5px}
+.drawbar button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.drawbar .hint{font-size:12.5px;color:var(--mut);padding:0 4px}
+.leaflet-container.drawing{cursor:crosshair}
 </style>
 <div class="app">
 <header>
-  <h1>Layer <i>Editor</i></h1>
-  <select id="bm" aria-label="แผนที่ฐาน"><option value="ofm">OpenFreeMap (ถนน)</option><option value="osm">OpenStreetMap</option><option value="sat">ภาพดาวเทียม (Esri)</option><option value="none">ไม่มีแผนที่ฐาน</option></select>
-  <button class="pri" id="openBtn">นำเข้าไฟล์</button>
+  <h1>Map Layer <i>Editor</i></h1>
+  <select id="bm" aria-label="Basemap">
+    <option value="liberty">OpenFreeMap · Liberty</option>
+    <option value="positron">OpenFreeMap · Positron</option>
+    <option value="bright">OpenFreeMap · Bright</option>
+    <option value="osm">OpenStreetMap</option>
+    <option value="none">No basemap</option>
+  </select>
+  <button class="pri" id="openBtn">Import</button>
   <input type="file" id="file" multiple hidden accept=".geojson,.json,.kml,.kmz,.gpkg,.zip">
 </header>
 <div class="body">
 <aside>
-  <h2>เลเยอร์</h2>
+  <h2>Layers <button id="newLayer" title="Create an empty layer to draw in">+ New layer</button></h2>
   <div id="layers"></div>
-  <div class="drop" id="drop">ลากไฟล์มาวางที่นี่<br>GeoJSON · KML · KMZ · GeoPackage · Shapefile (.zip)</div>
-  <p style="font-size:12px;color:var(--mut)">ทุกอย่างทำงานในเบราว์เซอร์ ไฟล์ไม่ถูกส่งออกไปที่ใด <button id="sample" style="min-height:28px;margin-top:6px">โหลดข้อมูลตัวอย่าง</button></p>
+  <div class="drop" id="drop">Drop files here<br>GeoJSON · KML · KMZ · GeoPackage · Shapefile (.zip)</div>
+  <p style="font-size:12px;color:var(--mut)">Everything runs in your browser. Your files are not uploaded anywhere.</p>
 </aside>
 <div class="main" id="main">
-  <div style="position:relative"><div id="map" style="position:absolute;inset:0"></div><div class="note" id="note" hidden></div></div>
-  <div class="grip" id="grip" title="ลากเพื่อปรับความสูงตาราง"></div>
+  <div style="position:relative">
+    <div id="map" style="position:absolute;inset:0"></div>
+    <div class="drawbar" id="drawbar"></div>
+    <div class="note" id="note" hidden></div>
+  </div>
+  <div class="grip" id="grip" title="Drag to resize the table"></div>
   <section class="tbl" id="tbl"></section>
 </div>
 </div>
@@ -76,13 +93,14 @@ aside h2{font-size:13px;color:var(--mut);margin:4px 0 8px;font-weight:600}
 .bar b{font-size:15px;margin-right:4px}.bar .cnt{color:var(--mut);font-size:13px;margin-right:auto}
 .bar input[type=search]{height:36px;border:1px solid var(--line);border-radius:6px;padding:0 10px;background:var(--bg);width:170px;font-size:16px}
 .sv{display:inline-flex;align-items:center;min-height:36px;padding:0 10px;border:1px solid var(--line);border-radius:6px;color:var(--acc);text-decoration:none;font-size:14px}.sv:hover{border-color:var(--acc)}
-.menu{position:relative}.menu>div{position:absolute;right:0;top:40px;z-index:900;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px;display:grid;gap:4px;min-width:210px;box-shadow:0 8px 24px #0003}
+.menu{position:relative}.menu>div{position:absolute;right:0;top:40px;z-index:900;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px;display:grid;gap:4px;min-width:230px;box-shadow:0 8px 24px #0003}
 .menu>div button{text-align:left;border:0}
 .grid{overflow:auto}
 table{border-collapse:separate;border-spacing:0;font-size:13.5px;min-width:100%}
 th,td{border-bottom:1px solid var(--line);border-right:1px solid var(--line);padding:5px 9px;white-space:nowrap;max-width:280px;overflow:hidden;text-overflow:ellipsis;text-align:left}
 th{position:sticky;top:0;background:var(--pane);font-weight:600;z-index:1;cursor:pointer;user-select:none}
 th.fid,td.fid{color:var(--mut);text-align:right;width:1%}
+td.ph{width:1%;text-align:center;color:var(--acc);cursor:pointer}
 td.num{text-align:right;font-variant-numeric:tabular-nums}
 td.nul{color:var(--mut);font-style:italic}
 tr.sel td{background:color-mix(in srgb,var(--sel) 22%,transparent)}
@@ -91,16 +109,29 @@ td.ed{padding:0}td.ed input{width:100%;min-width:120px;height:30px;border:2px so
 td.chg{box-shadow:inset 0 -2px var(--sel)}
 .pg{display:flex;gap:6px;align-items:center;justify-content:flex-end;padding:6px 10px;border-top:1px solid var(--line);font-size:13px;color:var(--mut)}
 .empty{padding:28px;color:var(--mut);text-align:center}
-.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:8px;z-index:2000;font-size:14px;max-width:90vw}
+.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:8px;z-index:3000;font-size:14px;max-width:90vw}
 .dlg{position:fixed;inset:0;background:#0006;display:grid;place-items:center;z-index:1500}
-.dlg>div{background:var(--bg);border-radius:10px;padding:18px;width:min(92vw,520px);display:grid;gap:10px}
+.dlg>div{background:var(--bg);border-radius:10px;padding:18px;width:min(92vw,560px);max-height:90vh;overflow:auto;display:grid;gap:10px}
 .dlg textarea{width:100%;height:220px;font:12px ui-monospace,monospace;background:var(--pane);color:var(--ink);border:1px solid var(--line);border-radius:6px}
-.dlg input{height:40px;border:1px solid var(--line);border-radius:6px;padding:0 10px;background:var(--bg);font-size:16px}
+.dlg input:not([type=range]):not([type=color]),.dlg select{height:40px;border:1px solid var(--line);border-radius:6px;padding:0 10px;background:var(--bg);font-size:16px}
+.dlg label{display:grid;grid-template-columns:120px minmax(0,1fr) 44px;align-items:center;gap:10px;font-size:14px}
+.dlg label output{color:var(--mut);text-align:right;font-variant-numeric:tabular-nums}
+.dlg input[type=color]{width:56px;height:36px;border:1px solid var(--line);border-radius:6px;padding:2px;background:var(--bg)}
+.dlg .prev{height:74px;border:1px solid var(--line);border-radius:8px;background:var(--pane)}
+.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}
+.thumb{position:relative;aspect-ratio:1;border-radius:8px;overflow:hidden;background:var(--pane);border:1px solid var(--line);cursor:zoom-in}
+.thumb img{width:100%;height:100%;object-fit:contain}
+.thumb button{position:absolute;top:4px;right:4px;min-height:26px;padding:0 7px;background:#000a;color:#fff;border:0}
+.viewer{position:fixed;inset:0;background:#000e;z-index:2500;display:grid;grid-template-rows:minmax(0,1fr) auto}
+.viewer img{width:100%;height:100%;object-fit:contain}
+.viewer div{display:flex;gap:8px;justify-content:center;align-items:center;padding:10px;color:#ddd;font-size:14px}
+.viewer button{background:#ffffff1a;color:#fff;border-color:#fff4;min-width:56px}
 @media(max-width:700px){
  body{overflow:auto}.app{height:auto;min-height:100%}
  .body{grid-template-columns:1fr}aside{border-right:0;border-bottom:1px solid var(--line);max-height:none}
- .drop{display:none}.main{grid-template-rows:55vh 0 auto}.grip{display:none}.tbl{min-height:60vh}
- header h1{font-size:16px}#bm{max-width:120px}
+ .drop{display:none}.main{grid-template-rows:60vh 0 auto}.grip{display:none}.tbl{min-height:60vh}
+ header h1{font-size:15px}#bm{max-width:118px}
+ .dlg label{grid-template-columns:96px minmax(0,1fr) 40px}
 }
 </style>
 
@@ -114,65 +145,134 @@ td.chg{box-shadow:inset 0 -2px var(--sel)}
 const $=s=>document.querySelector(s);
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const COLORS=['#0a5cff','#e6261f','#00a05a','#9b51e0','#ff7a00','#00a3b4','#d6338a','#6b7a00'];
-const PAGE=200;
-let layers=[],active=null,undo=[],dl=null,sortK=null,sortDir=1,page=0,filt='',onlySel=false,editing=null;
+const PAGE=200, PHOTO_MAX=1280, PHOTO_Q=.82;
+const GT={Point:'Point',LineString:'Line',Polygon:'Polygon'};
+let layers=[],active=null,undo=[],sortK=null,sortDir=1,page=0,filt='',onlySel=false,draw=null;
 
 function toast(t,ms=2800){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),ms)}
 
-/* ---------- map ---------- */
+/* ---------- map + free basemaps (OpenStreetMap data, no API key) ---------- */
 const map=L.map('map',{preferCanvas:true,zoomControl:true}).setView([13.75,100.5],6);
-const BASE={osm:['https://tile.openstreetmap.org/{z}/{x}/{y}.png','© OpenStreetMap'],
- sat:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}','© Esri'],
- ofm:['https://tiles.openfreemap.org/styles/liberty','<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> © <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>']};
-BASE.osm[1]='© <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a> contributors';BASE.sat[1]='Powered by Esri · Source: Esri, Maxar, Earthstar Geographics';
+const OSM='© <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a> contributors';
+const OFM='<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> '+OSM;
+const BASE={liberty:{gl:'https://tiles.openfreemap.org/styles/liberty',a:OFM},positron:{gl:'https://tiles.openfreemap.org/styles/positron',a:OFM},
+ bright:{gl:'https://tiles.openfreemap.org/styles/bright',a:OFM},osm:{url:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',a:OSM}};
 let mlP=null;const loadJS=u=>new Promise((ok,no)=>{const e=document.createElement('script');e.src=u;e.onload=ok;e.onerror=no;document.head.appendChild(e)});
 function loadML(){if(!mlP){const c=document.createElement('link');c.rel='stylesheet';c.href='https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css';document.head.appendChild(c);
  mlP=loadJS('https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js').then(()=>loadJS('https://cdn.jsdelivr.net/npm/@maplibre/maplibre-gl-leaflet@0.0.22/leaflet-maplibre-gl.js'))}return mlP}
 let baseL=null,tileErr=0;
 function setBase(k){if(baseL){map.removeLayer(baseL);baseL=null}$('#note').hidden=true;tileErr=0;
- if(k==='none')return;
- if(k==='ofm'){loadML().then(()=>{if($('#bm').value!=='ofm')return;baseL=L.maplibreGL({style:BASE.ofm[0],attribution:BASE.ofm[1]}).addTo(map)}).catch(()=>toast('โหลด OpenFreeMap ไม่ได้'));try{localStorage.setItem('le_bm',k)}catch(e){}return}
- baseL=L.tileLayer(BASE[k][0],{maxZoom:21,maxNativeZoom:19,attribution:BASE[k][1]}).addTo(map);baseL.bringToBack();
- baseL.on('tileerror',()=>{if(++tileErr===3){const n=$('#note');n.textContent='แผนที่ฐานโหลดไม่ได้ — ตรวจการเชื่อมต่ออินเทอร์เน็ต';n.hidden=false}});
- try{localStorage.setItem('le_bm',k)}catch(e){}}
+ try{localStorage.setItem('mle_bm',k)}catch(e){}
+ const b=BASE[k];if(!b)return;
+ if(b.gl){loadML().then(()=>{if($('#bm').value!==k)return;baseL=L.maplibreGL({style:b.gl,attribution:b.a}).addTo(map)}).catch(()=>toast('Could not load the basemap'));return}
+ baseL=L.tileLayer(b.url,{maxZoom:21,maxNativeZoom:19,attribution:b.a}).addTo(map);baseL.bringToBack();
+ baseL.on('tileerror',()=>{if(++tileErr===3){const n=$('#note');n.textContent='Basemap tiles could not load — check your internet connection';n.hidden=false}})}
 $('#bm').onchange=e=>setBase(e.target.value);
-{let k='ofm';try{const s=localStorage.getItem('le_bm');if(s&&(BASE[s]||s==='none'))k=s}catch(e){}$('#bm').value=k;setBase(k)}
+{let k='liberty';try{const s=localStorage.getItem('mle_bm');if(s&&(BASE[s]||s==='none'))k=s}catch(e){}$('#bm').value=k;setBase(k)}
 
-function styleOf(Ly,sel){return sel?{color:'#ffb400',weight:4,opacity:1,fillColor:'#ffb400',fillOpacity:.45,radius:8}:{color:Ly.color,weight:2,opacity:.95,fillColor:Ly.color,fillOpacity:.22,radius:6}}
-function drawLayer(Ly){
- if(Ly.group)map.removeLayer(Ly.group);
- Ly.group=L.featureGroup();Ly.lmap=new Map();
- for(const f of Ly.features){if(!f.geometry)continue;
-  const g=L.geoJSON({type:'Feature',geometry:f.geometry,properties:{}},{style:()=>styleOf(Ly,false),pointToLayer:(_,ll)=>L.circleMarker(ll,styleOf(Ly,false))});
-  g.on('click',e=>{L.DomEvent.stop(e);pickFromMap(Ly,f.fid,e.originalEvent)});
-  g.addTo(Ly.group);Ly.lmap.set(f.fid,g)}
- if(Ly.visible)Ly.group.addTo(map);restyle(Ly)}
+/* ---------- layer drawing + style ---------- */
+const defStyle=i=>({color:COLORS[i%COLORS.length],width:2,fill:.22,radius:6,dash:false});
+function styleOf(Ly,sel){const s=Ly.style;
+ return sel?{color:'#ffb400',weight:Math.max(4,s.width+2),opacity:1,fillColor:'#ffb400',fillOpacity:.45,radius:s.radius+2,dashArray:null}
+  :{color:s.color,weight:s.width,opacity:.95,fillColor:s.color,fillOpacity:s.fill,radius:s.radius,dashArray:s.dash?'6 5':null}}
+function makeGraphic(Ly,f){if(!f.geometry)return;
+ const g=L.geoJSON({type:'Feature',geometry:f.geometry,properties:{}},{style:()=>styleOf(Ly,false),pointToLayer:(_,ll)=>L.circleMarker(ll,styleOf(Ly,false))});
+ g.on('click',e=>{L.DomEvent.stop(e);if(draw){addVertex(e.latlng);return}pickFromMap(Ly,f.fid,e.originalEvent)});
+ g.addTo(Ly.group);Ly.lmap.set(f.fid,g)}
+function drawLayer(Ly){if(Ly.group)map.removeLayer(Ly.group);Ly.group=L.featureGroup();Ly.lmap=new Map();
+ for(const f of Ly.features)makeGraphic(Ly,f);if(Ly.visible)Ly.group.addTo(map);restyle(Ly)}
 function restyle(Ly){for(const [fid,g] of Ly.lmap){const s=Ly.sel.has(fid);g.setStyle(styleOf(Ly,s));if(s)g.bringToFront()}}
-map.on('click',()=>{if(active&&active.sel.size){active.sel.clear();restyle(active);renderTable()}});
+map.on('click',e=>{if(draw){addVertex(e.latlng);return}if(active&&active.sel.size){active.sel.clear();restyle(active);renderTable()}});
 
 /* ---------- layer model ---------- */
-function addLayer(name,fc){
- const feats=(fc.features||[]).map((f,i)=>({fid:i+1,geometry:f.geometry||null,properties:{...(f.properties||{})}}));
+function addLayer(name,fc,gtype){
+ const feats=(fc.features||[]).map((f,i)=>({fid:i+1,geometry:f.geometry||null,properties:{...(f.properties||{})},photos:f._photos||[]}));
  const fields=[];for(const f of feats)for(const k in f.properties)if(!fields.includes(k))fields.push(k);
  for(const f of feats)for(const k in f.properties){const v=f.properties[k];if(v!==null&&typeof v==='object')f.properties[k]=JSON.stringify(v)}
- const Ly={id:Math.random().toString(36).slice(2),name,features:feats,fields,color:COLORS[layers.length%COLORS.length],visible:true,sel:new Set(),dirty:new Set(),nextFid:feats.length+1};
+ const Ly={id:Math.random().toString(36).slice(2),name,features:feats,fields,style:defStyle(layers.length),gtype:gtype||null,visible:true,sel:new Set(),dirty:new Set(),nextFid:feats.length+1};
  layers.push(Ly);drawLayer(Ly);setActive(Ly);
  const b=Ly.group.getBounds();if(b.isValid())map.fitBounds(b,{padding:[20,20],maxZoom:18});
- renderLayers();toast(`นำเข้า "${name}" ${feats.length} รายการ`)}
+ renderLayers();if(feats.length)toast(`Imported "${name}" · ${feats.length} features`);return Ly}
 function isNum(Ly,k){let any=false;for(const f of Ly.features){const v=f.properties[k];if(v===null||v===undefined||v==='')continue;if(typeof v!=='number')return false;any=true}return any}
-function geomType(Ly){const s=new Set(Ly.features.map(f=>f.geometry&&f.geometry.type.replace('Multi','')).filter(Boolean));return [...s].map(t=>({Point:'จุด',LineString:'เส้น',Polygon:'พื้นที่'}[t]||t)).join('/')||'—'}
-function setActive(Ly){active=Ly;page=0;sortK=null;filt='';onlySel=false;editing=null;renderLayers();renderTable()}
+function families(Ly){const s=new Set(Ly.features.map(f=>f.geometry&&f.geometry.type.replace('Multi','')).filter(t=>GT[t]));if(Ly.gtype)s.add(Ly.gtype);return [...s]}
+function geomLabel(Ly){return families(Ly).map(t=>GT[t]).join(' / ')||'Empty'}
+function setActive(Ly){cancelDraw();active=Ly;page=0;sortK=null;filt='';onlySel=false;renderLayers();renderTable();renderDrawbar()}
 
 function renderLayers(){
  $('#layers').innerHTML=layers.length?layers.map(Ly=>`<div class="ly ${Ly===active?'on':''}" data-id="${Ly.id}">
-  <input type="checkbox" ${Ly.visible?'checked':''} aria-label="แสดงเลเยอร์"><span class="sw" style="background:${Ly.color}"></span>
-  <span class="nm" title="${esc(Ly.name)}">${esc(Ly.name)}<br><small>${geomType(Ly)} · ${Ly.features.length}${Ly.dirty.size?` · <span class="dt">แก้ ${Ly.dirty.size}</span>`:''}</small></span>
-  <button class="x" title="ลบเลเยอร์" aria-label="ลบเลเยอร์">✕</button></div>`).join(''):'<div style="color:var(--mut);font-size:13px">ยังไม่มีเลเยอร์</div>'}
+  <input type="checkbox" ${Ly.visible?'checked':''} aria-label="Show layer"><span class="sw" title="Style" style="background:${Ly.style.color}${Math.round(Ly.style.fill*255).toString(16).padStart(2,'0')};border-color:${Ly.style.color}"></span>
+  <span class="nm" title="${esc(Ly.name)}">${esc(Ly.name)}<br><small>${geomLabel(Ly)} · ${Ly.features.length}${Ly.dirty.size?` · <span class="dt">${Ly.dirty.size} edits</span>`:''}</small></span>
+  <button class="x" title="Remove layer" aria-label="Remove layer">✕</button></div>`).join(''):'<div style="color:var(--mut);font-size:13px">No layers yet</div>'}
 $('#layers').addEventListener('click',e=>{const el=e.target.closest('.ly');if(!el)return;const Ly=layers.find(l=>l.id===el.dataset.id);
  if(e.target.matches('input')){Ly.visible=e.target.checked;Ly.visible?Ly.group.addTo(map):map.removeLayer(Ly.group);return}
- if(e.target.closest('.x')){if(Ly.dirty.size&&!el.dataset.ask){el.dataset.ask=1;toast('เลเยอร์นี้มีการแก้ไขที่ยังไม่ส่งออก — กด ✕ อีกครั้งเพื่อลบ');return}
+ if(e.target.closest('.sw')){styleDialog(Ly);return}
+ if(e.target.closest('.x')){if(Ly.dirty.size&&!el.dataset.ask){el.dataset.ask=1;toast('This layer has edits that are not exported — press ✕ again to remove it');return}
   map.removeLayer(Ly.group);layers=layers.filter(l=>l!==Ly);undo=undo.filter(u=>u.Ly!==Ly);setActive(layers[0]||null);return}
  if(Ly!==active)setActive(Ly);const b=Ly.group.getBounds();if(b.isValid())map.fitBounds(b,{padding:[20,20],maxZoom:18})});
+
+$('#newLayer').onclick=()=>dialog('New layer',`<input id="nlName" placeholder="Layer name, e.g. survey_points" maxlength="60">
+ <select id="nlType"><option value="Point">Points</option><option value="LineString">Lines</option><option value="Polygon">Polygons</option></select>
+ <input id="nlFields" placeholder="Fields (optional), e.g. NAME, TYPE, NOTE">`,'Create',d=>{
+ const n=d.querySelector('#nlName').value.trim()||'new_layer',t=d.querySelector('#nlType').value;
+ const fl=d.querySelector('#nlFields').value.split(',').map(x=>x.trim()).filter(Boolean);
+ const Ly=addLayer(n,{features:[]},t);Ly.fields=[...new Set(fl)];renderTable();renderLayers();toast('Layer created — pick a draw tool on the map');startDraw(t)});
+
+/* ---------- style ---------- */
+function styleDialog(Ly){const s=Ly.style,fam=families(Ly);
+ const d=dialog('Style · '+Ly.name,`<label>Colour <input type="color" id="stC" value="${s.color}"><span></span></label>
+ <label>Line width <input type="range" id="stW" min="1" max="10" step="0.5" value="${s.width}"><output>${s.width}</output></label>
+ <label>Fill opacity <input type="range" id="stF" min="0" max="1" step="0.05" value="${s.fill}"><output>${Math.round(s.fill*100)}%</output></label>
+ <label>Point size <input type="range" id="stR" min="2" max="16" step="1" value="${s.radius}"><output>${s.radius}</output></label>
+ <label>Dashed line <input type="checkbox" id="stD" ${s.dash?'checked':''} style="width:20px;height:20px"><span></span></label>
+ <svg class="prev" id="stP" viewBox="0 0 300 74" preserveAspectRatio="xMidYMid meet"></svg>
+ <small style="color:var(--mut)">This layer: ${fam.map(t=>GT[t]).join(', ')||'empty'}. Styles show in this editor only; they are not saved in exported files.</small>`,'Done',()=>true);
+ const prev=()=>{const p=$('#stP'),c=s.color,da=s.dash?'stroke-dasharray="6 5"':'';
+  p.innerHTML=`<circle cx="45" cy="37" r="${s.radius}" fill="${c}" fill-opacity="${Math.max(s.fill,.35)}" stroke="${c}" stroke-width="${s.width}"/>
+  <polyline points="90,55 130,20 170,50 200,24" fill="none" stroke="${c}" stroke-width="${s.width}" ${da}/>
+  <polygon points="225,15 285,22 278,60 232,58" fill="${c}" fill-opacity="${s.fill}" stroke="${c}" stroke-width="${s.width}" ${da}/>`};
+ const upd=()=>{s.color=$('#stC').value;s.width=+$('#stW').value;s.fill=+$('#stF').value;s.radius=+$('#stR').value;s.dash=$('#stD').checked;
+  const o=d.querySelectorAll('output');o[0].textContent=s.width;o[1].textContent=Math.round(s.fill*100)+'%';o[2].textContent=s.radius;restyle(Ly);renderLayers();prev()};
+ d.querySelectorAll('input').forEach(i=>i.oninput=upd);prev();
+ d.querySelector('[data-c]').hidden=true}
+
+/* ---------- draw new features ---------- */
+const DRAW_ICON={Point:'● Point',LineString:'╱ Line',Polygon:'⬟ Polygon'};
+function renderDrawbar(){const bar=$('#drawbar');
+ if(!active){bar.innerHTML='<span class="hint">Import or create a layer to start drawing</span>';return}
+ if(draw){const n=draw.pts.length,need=draw.type==='Polygon'?3:2;
+  bar.innerHTML=`<button class="on" disabled>${DRAW_ICON[draw.type]}</button>
+  <span class="hint">${draw.type==='Point'?'Click the map to add points':'Click to add vertices · double-click or Finish to end'}${n?` · ${n} vertices`:''}</span>
+  ${draw.type!=='Point'?`<button id="dwUndo" ${n?'':'disabled'} title="Backspace">Undo vertex</button><button id="dwDone" class="pri" ${n>=need?'':'disabled'} title="Enter">Finish</button>`:''}
+  <button id="dwCancel" title="Esc">${draw.type==='Point'?'Done':'Cancel'}</button>`;
+  if($('#dwUndo')){$('#dwUndo').onclick=undoVertex;$('#dwDone').onclick=finishDraw}$('#dwCancel').onclick=cancelDraw;return}
+ const fam=families(active),allow=fam.length?fam:Object.keys(GT);
+ bar.innerHTML=`<span class="hint">Add to <b>${esc(active.name)}</b></span>`+Object.keys(GT).map(t=>`<button data-t="${t}" ${allow.includes(t)?'':'disabled title="This layer holds other geometry types"'}>${DRAW_ICON[t]}</button>`).join('');
+ bar.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>startDraw(b.dataset.t))}
+function startDraw(t){if(!active)return;cancelDraw(true);
+ if(!active.visible){active.visible=true;active.group.addTo(map);renderLayers()}
+ draw={type:t,pts:[],temp:L.layerGroup().addTo(map)};map.doubleClickZoom.disable();map.getContainer().classList.add('drawing');renderDrawbar()}
+function cancelDraw(silent){if(!draw)return;map.removeLayer(draw.temp);draw=null;map.doubleClickZoom.enable();map.getContainer().classList.remove('drawing');if(!silent)renderDrawbar()}
+function addVertex(ll){if(draw.type==='Point'){addFeature(active,{type:'Point',coordinates:[ll.lng,ll.lat]});return}
+ const last=draw.pts[draw.pts.length-1];if(last&&map.latLngToContainerPoint(last).distanceTo(map.latLngToContainerPoint(ll))<4)return;
+ draw.pts.push(ll);paintTemp();renderDrawbar()}
+function undoVertex(){if(draw&&draw.pts.length){draw.pts.pop();paintTemp();renderDrawbar()}}
+function paintTemp(mouse){const t=draw.temp;t.clearLayers();const pts=mouse?[...draw.pts,mouse]:draw.pts;const st={color:'#ffb400',weight:3,dashArray:'6 5',interactive:false};
+ if(pts.length>1)(draw.type==='Polygon'?L.polygon(pts,{...st,fillOpacity:.15}):L.polyline(pts,st)).addTo(t);
+ draw.pts.forEach(p=>L.circleMarker(p,{radius:4,color:'#ffb400',fillColor:'#fff',fillOpacity:1,weight:2,interactive:false}).addTo(t))}
+map.on('mousemove',e=>{if(draw&&draw.type!=='Point'&&draw.pts.length)paintTemp(e.latlng)});
+map.on('dblclick',e=>{if(draw&&draw.type!=='Point'){L.DomEvent.stop(e);finishDraw()}});
+function finishDraw(){if(!draw||draw.type==='Point')return;const c=draw.pts.map(p=>[p.lng,p.lat]);
+ if(draw.type==='LineString'){if(c.length<2){toast('A line needs at least 2 vertices');return}addFeature(active,{type:'LineString',coordinates:c})}
+ else{if(c.length<3){toast('A polygon needs at least 3 vertices');return}addFeature(active,{type:'Polygon',coordinates:[[...c,c[0]]]})}
+ draw.pts=[];paintTemp();renderDrawbar()}
+function addFeature(Ly,geometry){const f={fid:Ly.nextFid++,geometry,properties:Object.fromEntries(Ly.fields.map(k=>[k,null])),photos:[]};
+ Ly.features.push(f);makeGraphic(Ly,f);Ly.dirty.add(f.fid+'\u0000#new');undo.push({t:'add',Ly,f});
+ Ly.sel=new Set([f.fid]);restyle(Ly);sortK=null;filt='';onlySel=false;const i=rows().findIndex(x=>x.fid===f.fid);page=Math.max(0,Math.floor(i/PAGE));
+ renderLayers();renderTable();const tr=document.querySelector(`tr[data-fid="${f.fid}"]`);if(tr)tr.scrollIntoView({block:'nearest'});
+ toast(`Added ${GT[geometry.type]} #${f.fid} — fill its attributes in the table`)}
+document.addEventListener('keydown',e=>{if(e.target.matches('input,textarea,select'))return;
+ if(draw){if(e.key==='Escape')cancelDraw();else if(e.key==='Enter')finishDraw();else if(e.key==='Backspace'){e.preventDefault();undoVertex()}return}
+ if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();doUndo()}});
 
 /* ---------- table ---------- */
 function rows(){const Ly=active;let r=Ly.features;
@@ -183,38 +283,42 @@ function rows(){const Ly=active;let r=Ly.features;
  return r}
 function renderTable(){
  const T=$('#tbl');
- if(!active){T.innerHTML='<div></div><div class="empty">นำเข้าไฟล์ หรือกด “โหลดข้อมูลตัวอย่าง” เพื่อเริ่ม<br>คลิกแถวเพื่อเลือก · คลิกเซลล์ในแถวที่เลือกเพื่อแก้ไข</div><div></div>';return}
+ if(!active){T.innerHTML='<div></div><div class="empty">Import a file or create a new layer to start.<br>Click a row to select it · click a cell of the selected row to edit it.</div><div></div>';return}
  const Ly=active,r=rows(),pages=Math.max(1,Math.ceil(r.length/PAGE));if(page>=pages)page=pages-1;
  const slice=r.slice(page*PAGE,page*PAGE+PAGE),num=Object.fromEntries(Ly.fields.map(k=>[k,isNum(Ly,k)]));
- const arrow=k=>sortK===k?(sortDir>0?' ▲':' ▼'):'';
- T.innerHTML=`<div class="bar"><b>${esc(Ly.name)}</b><span class="cnt">${r.length} รายการ · เลือก ${Ly.sel.size}</span>
-  <input type="search" id="q" placeholder="ค้นหา…" value="${esc(filt)}">
-  <button id="onlySel" ${Ly.sel.size||onlySel?'':'disabled'}>${onlySel?'แสดงทั้งหมด':'เฉพาะที่เลือก'}</button>
-  <button id="zoomSel" ${Ly.sel.size?'':'disabled'}>ซูมไปที่เลือก</button>${svLink(Ly)}
-  <button id="undo" ${undo.length?'':'disabled'}>↶ ย้อนกลับ</button>
-  <span class="menu"><button id="more">แก้ไข ▾</button></span>
-  <span class="menu"><button class="pri" id="exp">ส่งออก ▾</button></span></div>
- <div class="grid" id="grid"><table><thead><tr><th class="fid" data-k="#">#${arrow('#')}</th>${Ly.fields.map(k=>`<th data-k="${esc(k)}">${esc(k)}${arrow(k)}</th>`).join('')}</tr></thead>
- <tbody>${slice.map(f=>`<tr data-fid="${f.fid}" class="${Ly.sel.has(f.fid)?'sel':''}"><td class="fid">${f.fid}</td>${Ly.fields.map(k=>{const v=f.properties[k],nl=v===null||v===undefined||v==='';
+ const arrow=k=>sortK===k?(sortDir>0?' ▲':' ▼'):'';const one=Ly.sel.size===1;
+ T.innerHTML=`<div class="bar"><b>${esc(Ly.name)}</b><span class="cnt">${r.length} features · ${Ly.sel.size} selected</span>
+  <input type="search" id="q" placeholder="Search…" value="${esc(filt)}">
+  <button id="onlySel" ${Ly.sel.size||onlySel?'':'disabled'}>${onlySel?'Show all':'Selected only'}</button>
+  <button id="zoomSel" ${Ly.sel.size?'':'disabled'}>Zoom to selected</button>
+  <button id="photosBtn" ${one?'':'disabled'} title="Add or view photos of the selected feature">Photos</button>${svLink(Ly)}
+  <button id="undo" ${undo.length?'':'disabled'}>↶ Undo</button>
+  <span class="menu"><button id="more">Edit ▾</button></span>
+  <span class="menu"><button class="pri" id="exp">Export ▾</button></span></div>
+ <div class="grid" id="grid"><table><thead><tr><th class="fid" data-k="#">#${arrow('#')}</th><th title="Photos">Photos</th>${Ly.fields.map(k=>`<th data-k="${esc(k)}">${esc(k)}${arrow(k)}</th>`).join('')}</tr></thead>
+ <tbody>${slice.map(f=>`<tr data-fid="${f.fid}" class="${Ly.sel.has(f.fid)?'sel':''}"><td class="fid">${f.fid}</td><td class="ph" data-ph="1" title="Photos">${f.photos.length?f.photos.length+' 🖼':'＋'}</td>${Ly.fields.map(k=>{const v=f.properties[k],nl=v===null||v===undefined||v==='';
   return `<td data-k="${esc(k)}" class="${num[k]?'num ':''}${nl?'nul ':''}${Ly.dirty.has(f.fid+'\u0000'+k)?'chg':''}">${nl?'NULL':esc(v)}</td>`}).join('')}</tr>`).join('')}</tbody></table>
- ${Ly.fields.length?'':'<div class="empty">เลเยอร์นี้ยังไม่มีฟิลด์ — เพิ่มได้จากเมนู “แก้ไข”</div>'}</div>
- <div class="pg">${pages>1?`<button id="prev" ${page?'':'disabled'}>‹</button> หน้า ${page+1}/${pages} <button id="next" ${page<pages-1?'':'disabled'}>›</button>`:''}</div>`;
+ ${Ly.features.length?'':'<div class="empty">No features yet — use the draw tools on the map.</div>'}
+ ${Ly.fields.length?'':'<div class="empty">This layer has no fields yet — add some from the Edit menu.</div>'}</div>
+ <div class="pg">${pages>1?`<button id="prev" ${page?'':'disabled'}>‹</button> Page ${page+1}/${pages} <button id="next" ${page<pages-1?'':'disabled'}>›</button>`:''}</div>`;
  const q=$('#q');q.oninput=()=>{filt=q.value;page=0;const p=q.selectionStart;renderTable();const n=$('#q');n.focus();n.setSelectionRange(p,p)};
  $('#onlySel').onclick=()=>{onlySel=!onlySel;page=0;renderTable()};
  $('#zoomSel').onclick=zoomSel;$('#undo').onclick=doUndo;
- $('#more').onclick=e=>menu(e.target,[['+ เพิ่มฟิลด์',addField],['ลบรายการที่เลือก ('+Ly.sel.size+')',delSel,!Ly.sel.size],['เลือกทั้งหมดที่แสดง',()=>{rows().forEach(f=>Ly.sel.add(f.fid));restyle(Ly);renderTable()}],['ล้างการเลือก',()=>{Ly.sel.clear();restyle(Ly);renderTable()},!Ly.sel.size]]);
- $('#exp').onclick=e=>menu(e.target,[['GeoJSON (.json) — สำหรับ QGIS',()=>exportAs('geojson')],['KML (บีบอัดเป็น .zip)',()=>exportAs('kml')],['CSV (ตาราง + WKT)',()=>exportAs('csv')],['คัดลอก GeoJSON',()=>exportAs('copy')]]);
+ $('#photosBtn').onclick=()=>photoDialog(Ly,Ly.features.find(f=>f.fid===[...Ly.sel][0]));
+ $('#more').onclick=e=>menu(e.target,[['+ Add field',addField],['Delete selected ('+Ly.sel.size+')',delSel,!Ly.sel.size],['Select all shown',()=>{rows().forEach(f=>Ly.sel.add(f.fid));restyle(Ly);renderTable()}],['Clear selection',()=>{Ly.sel.clear();restyle(Ly);renderTable()},!Ly.sel.size],['Layer style…',()=>styleDialog(Ly)]]);
+ $('#exp').onclick=e=>menu(e.target,[['GeoJSON (.geojson) — for QGIS',()=>exportAs('geojson')],['GeoJSON + photos (.zip)',()=>exportAs('zip')],['KML (.kml)',()=>exportAs('kml')],['CSV (table + WKT)',()=>exportAs('csv')],['Copy GeoJSON',()=>exportAs('copy')]]);
  if($('#prev')){$('#prev').onclick=()=>{page--;renderTable()};$('#next').onclick=()=>{page++;renderTable()}}
 }
-function svLink(Ly){if(Ly.sel.size!==1)return '';const g=Ly.lmap.get([...Ly.sel][0]);if(!g)return '';const b=g.getBounds();if(!b.isValid())return '';const c=b.getCenter();
- return `<a class="sv" target="_blank" rel="noopener" href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${c.lat.toFixed(6)},${c.lng.toFixed(6)}">Street View ↗</a><a class="sv" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${c.lat.toFixed(6)},${c.lng.toFixed(6)}">Google Maps ↗</a>`}
+function svLink(Ly){if(Ly.sel.size!==1)return '';const g=Ly.lmap.get([...Ly.sel][0]);if(!g)return '';const b=g.getBounds();if(!b.isValid())return '';const c=b.getCenter(),ll=c.lat.toFixed(6)+','+c.lng.toFixed(6);
+ return `<a class="sv" target="_blank" rel="noopener" href="https://www.openstreetmap.org/?mlat=${c.lat.toFixed(6)}&mlon=${c.lng.toFixed(6)}#map=19/${c.lat.toFixed(6)}/${c.lng.toFixed(6)}" title="Open this place on openstreetmap.org">OSM ↗</a>`}
 function menu(btn,items){document.querySelectorAll('.menu>div').forEach(m=>m.remove());
  const d=document.createElement('div');items.forEach(([t,fn,dis])=>{const b=document.createElement('button');b.textContent=t;b.disabled=!!dis;b.onclick=()=>{d.remove();fn()};d.appendChild(b)});
  btn.parentNode.appendChild(d);setTimeout(()=>document.addEventListener('click',function c(e){if(!d.contains(e.target)){d.remove();document.removeEventListener('click',c)}}),0)}
 
 $('#tbl').addEventListener('click',e=>{if(!active||e.target.closest('.ed'))return;const Ly=active;
- const th=e.target.closest('th');if(th){const k=th.dataset.k;if(sortK===k)sortDir=-sortDir;else{sortK=k;sortDir=1}renderTable();return}
+ const th=e.target.closest('th');if(th){const k=th.dataset.k;if(!k)return;if(sortK===k)sortDir=-sortDir;else{sortK=k;sortDir=1}renderTable();return}
  const tr=e.target.closest('tbody tr');if(!tr)return;const fid=+tr.dataset.fid,td=e.target.closest('td');
+ if(td&&td.dataset.ph){Ly.sel=new Set([fid]);restyle(Ly);renderTable();photoDialog(Ly,Ly.features.find(f=>f.fid===fid));return}
  if(td&&td.dataset.k&&Ly.sel.has(fid)&&Ly.sel.size===1&&!e.shiftKey&&!e.ctrlKey&&!e.metaKey){startEdit(td,fid,td.dataset.k);return}
  if(e.ctrlKey||e.metaKey)Ly.sel.has(fid)?Ly.sel.delete(fid):Ly.sel.add(fid);
  else if(e.shiftKey&&Ly.last){const r=rows().map(f=>f.fid),a=r.indexOf(Ly.last),b=r.indexOf(fid);r.slice(Math.min(a,b),Math.max(a,b)+1).forEach(x=>Ly.sel.add(x))}
@@ -231,7 +335,7 @@ function startEdit(td,fid,k){const Ly=active,f=Ly.features.find(x=>x.fid===fid),
  inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();commit(true)}else if(e.key==='Escape'){commit(false)}else if(e.key==='Tab'){e.preventDefault();commit(true,e.shiftKey?-1:1)}};
  inp.onblur=()=>commit(true)}
 
-function pickFromMap(Ly,fid,ev){if(Ly!==active){active=Ly;sortK=null;filt='';onlySel=false;renderLayers()}
+function pickFromMap(Ly,fid,ev){if(Ly!==active){active=Ly;sortK=null;filt='';onlySel=false;renderLayers();renderDrawbar()}
  if(ev&&(ev.ctrlKey||ev.metaKey||ev.shiftKey))Ly.sel.has(fid)?Ly.sel.delete(fid):Ly.sel.add(fid);else{Ly.sel.clear();Ly.sel.add(fid)}
  restyle(Ly);const r=rows(),i=r.findIndex(f=>f.fid===fid);if(i>=0)page=Math.floor(i/PAGE);renderTable();
  const tr=document.querySelector(`tr[data-fid="${fid}"]`);if(tr)tr.scrollIntoView({block:'center'})}
@@ -240,24 +344,57 @@ function panTo(Ly,fid){const g=Ly.lmap.get(fid);if(!g||!Ly.visible)return;const 
 function zoomSel(){const Ly=active,b=L.latLngBounds([]);Ly.sel.forEach(fid=>{const g=Ly.lmap.get(fid);if(g)b.extend(g.getBounds())});if(b.isValid())map.fitBounds(b,{padding:[40,40],maxZoom:18})}
 
 function dialog(title,html,okText,onOk){const d=document.createElement('div');d.className='dlg';
- d.innerHTML=`<div><b>${esc(title)}</b>${html}<div style="display:flex;gap:8px;justify-content:flex-end"><button data-c>ยกเลิก</button>${okText?`<button class="pri" data-o>${esc(okText)}</button>`:''}</div></div>`;
+ d.innerHTML=`<div><b>${esc(title)}</b>${html}<div style="display:flex;gap:8px;justify-content:flex-end"><button data-c>Cancel</button>${okText?`<button class="pri" data-o>${esc(okText)}</button>`:''}</div></div>`;
  document.body.appendChild(d);d.querySelector('[data-c]').onclick=()=>d.remove();if(okText)d.querySelector('[data-o]').onclick=()=>{if(onOk(d)!==false)d.remove()};
- const i=d.querySelector('input');if(i){i.focus();i.onkeydown=e=>{if(e.key==='Enter')d.querySelector('[data-o]').click()}}return d}
-function addField(){dialog('เพิ่มฟิลด์ใหม่','<input placeholder="ชื่อฟิลด์ เช่น BL_NOTE" maxlength="40">','เพิ่ม',d=>{const n=d.querySelector('input').value.trim();
- if(!n||active.fields.includes(n)){toast(n?'มีชื่อฟิลด์นี้แล้ว':'ใส่ชื่อฟิลด์');return false}
+ d.addEventListener('keydown',e=>{if(e.key==='Escape')d.remove()});
+ const i=d.querySelector('input:not([type=range]):not([type=color]):not([type=checkbox])');if(i){i.focus();i.onkeydown=e=>{if(e.key==='Enter'&&okText)d.querySelector('[data-o]').click()}}return d}
+function addField(){dialog('Add field','<input placeholder="Field name, e.g. BL_NOTE" maxlength="40">','Add',d=>{const n=d.querySelector('input').value.trim();
+ if(!n||active.fields.includes(n)){toast(n?'That field already exists':'Type a field name');return false}
  active.fields.push(n);active.features.forEach(f=>f.properties[n]=null);undo.push({t:'field',Ly:active,k:n});renderTable()})}
 function delSel(){const Ly=active,gone=Ly.features.map((f,i)=>[f,i]).filter(([f])=>Ly.sel.has(f.fid));
- Ly.features=Ly.features.filter(f=>!Ly.sel.has(f.fid));gone.forEach(([f])=>{Ly.group.removeLayer(Ly.lmap.get(f.fid));Ly.lmap.delete(f.fid);Ly.dirty.add(f.fid+'\u0000#del')});
- undo.push({t:'del',Ly,gone});Ly.sel.clear();renderLayers();renderTable();toast(`ลบ ${gone.length} รายการ`)}
+ Ly.features=Ly.features.filter(f=>!Ly.sel.has(f.fid));gone.forEach(([f])=>{const g=Ly.lmap.get(f.fid);if(g)Ly.group.removeLayer(g);Ly.lmap.delete(f.fid);Ly.dirty.add(f.fid+'\u0000#del')});
+ undo.push({t:'del',Ly,gone});Ly.sel.clear();renderLayers();renderTable();toast(`Deleted ${gone.length} features`)}
 function doUndo(){const u=undo.pop();if(!u)return;const Ly=u.Ly;
  if(u.t==='edit'){const f=Ly.features.find(x=>x.fid===u.fid);if(f)f.properties[u.k]=u.old;if(!undo.some(x=>x.t==='edit'&&x.Ly===Ly&&x.fid===u.fid&&x.k===u.k))Ly.dirty.delete(u.fid+'\u0000'+u.k)}
  if(u.t==='field'){Ly.fields=Ly.fields.filter(k=>k!==u.k);Ly.features.forEach(f=>delete f.properties[u.k])}
  if(u.t==='del'){u.gone.sort((a,b)=>a[1]-b[1]).forEach(([f,i])=>{Ly.features.splice(i,0,f);Ly.dirty.delete(f.fid+'\u0000#del')});drawLayer(Ly)}
+ if(u.t==='add'){Ly.features=Ly.features.filter(f=>f!==u.f);const g=Ly.lmap.get(u.f.fid);if(g)Ly.group.removeLayer(g);Ly.lmap.delete(u.f.fid);Ly.sel.delete(u.f.fid);Ly.dirty.delete(u.f.fid+'\u0000#new')}
+ if(u.t==='photo'){const f=u.f;if(u.added)f.photos.splice(f.photos.length-u.added,u.added);else f.photos.splice(u.i,0,u.p)}
  if(Ly!==active)setActive(Ly);renderLayers();renderTable()}
 
+/* ---------- photos (kept in the browser, resized JPEG) ---------- */
+function readPhoto(file){return new Promise((ok,no)=>{const u=URL.createObjectURL(file),img=new Image();
+ img.onload=()=>{const k=Math.min(1,PHOTO_MAX/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement('canvas');
+  c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);
+  ok({name:file.name.replace(/\.[^.]+$/,'')+'.jpg',data:c.toDataURL('image/jpeg',PHOTO_Q)})};
+ img.onerror=()=>{URL.revokeObjectURL(u);no(Error('Not an image: '+file.name))};img.src=u})}
+function photoDialog(Ly,f){if(!f)return;
+ const d=dialog(`Photos · ${Ly.name} #${f.fid}`,`<div class="thumbs" id="thumbs"></div>
+ <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="pri" id="addPh">+ Add photos</button><input type="file" id="phFile" accept="image/*" multiple hidden>
+ <small style="color:var(--mut);align-self:center">Photos are resized to ${PHOTO_MAX}px and exported with “GeoJSON + photos (.zip)”.</small></div>`,null);
+ d.querySelector('[data-c]').textContent='Close';
+ const paint=()=>{const t=d.querySelector('#thumbs');
+  t.innerHTML=f.photos.length?f.photos.map((p,i)=>`<div class="thumb" data-i="${i}" title="${esc(p.name)}"><img alt="${esc(p.name)}"><button data-del="${i}" title="Remove photo">✕</button></div>`).join(''):'<div style="color:var(--mut);font-size:14px">No photos yet.</div>';
+  t.querySelectorAll('img').forEach((im,i)=>im.src=f.photos[i].data)};
+ d.querySelector('#thumbs').onclick=e=>{const del=e.target.closest('[data-del]');if(del){const i=+del.dataset.del,[p]=f.photos.splice(i,1);undo.push({t:'photo',Ly,f,i,p});Ly.dirty.add(f.fid+'\u0000#photo');paint();renderLayers();renderTable();return}
+  const th=e.target.closest('.thumb');if(th)viewer(f.photos,+th.dataset.i)};
+ d.querySelector('#addPh').onclick=()=>d.querySelector('#phFile').click();
+ d.querySelector('#phFile').onchange=async e=>{const files=[...e.target.files];e.target.value='';let n=0;
+  for(const file of files){try{f.photos.push(await readPhoto(file));n++}catch(err){toast(err.message)}}
+  if(n){undo.push({t:'photo',Ly,f,added:n});Ly.dirty.add(f.fid+'\u0000#photo');paint();renderLayers();renderTable();toast(`Added ${n} photo${n>1?'s':''}`)}};
+ paint()}
+function viewer(list,i){const v=document.createElement('div');v.className='viewer';
+ v.innerHTML='<img alt=""><div><button data-p>◀</button><span></span><button data-n>▶</button><button data-x>Close</button></div>';
+ const show=()=>{v.querySelector('img').src=list[i].data;v.querySelector('span').textContent=`${i+1} / ${list.length} · ${list[i].name}`};
+ const step=s=>{i=(i+s+list.length)%list.length;show()},close=()=>{v.remove();document.removeEventListener('keydown',key,true)};
+ const key=e=>{if(e.key==='Escape'){e.stopPropagation();close()}else if(e.key==='ArrowLeft')step(-1);else if(e.key==='ArrowRight')step(1)};
+ v.querySelector('[data-p]').onclick=()=>step(-1);v.querySelector('[data-n]').onclick=()=>step(1);v.querySelector('[data-x]').onclick=close;
+ v.querySelector('img').onclick=close;document.addEventListener('keydown',key,true);document.body.appendChild(v);show()}
+
 /* ---------- export ---------- */
-function toFC(Ly){return {type:'FeatureCollection',name:Ly.name,crs:{type:'name',properties:{name:'urn:ogc:def:crs:OGC:1.3:CRS84'}},
- features:Ly.features.map(f=>({type:'Feature',properties:Object.fromEntries(Ly.fields.map(k=>[k,f.properties[k]??null])),geometry:f.geometry}))}}
+function toFC(Ly,photoNames){return {type:'FeatureCollection',name:Ly.name,crs:{type:'name',properties:{name:'urn:ogc:def:crs:OGC:1.3:CRS84'}},
+ features:Ly.features.map(f=>{const p=Object.fromEntries(Ly.fields.map(k=>[k,f.properties[k]??null]));if(photoNames)p.PHOTOS=(photoNames.get(f)||[]).join(';')||null;
+  return {type:'Feature',properties:p,geometry:f.geometry}})}}
 const xe=v=>String(v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function kmlGeom(g){if(!g)return '';const c=a=>a.map(p=>p[0]+','+p[1]).join(' ');
  const ring=r=>`<LinearRing><coordinates>${c(r)}</coordinates></LinearRing>`,poly=p=>`<Polygon><outerBoundaryIs>${ring(p[0])}</outerBoundaryIs>${p.slice(1).map(r=>`<innerBoundaryIs>${ring(r)}</innerBoundaryIs>`).join('')}</Polygon>`;
@@ -274,17 +411,20 @@ function wkt(g){if(!g)return '';const p=a=>a[0]+' '+a[1],l=a=>'('+a.map(p).join(
   case'MultiPolygon':return 'MULTIPOLYGON ('+g.coordinates.map(pg).join(', ')+')';case'GeometryCollection':return 'GEOMETRYCOLLECTION ('+g.geometries.map(wkt).join(', ')+')'}return ''}
 function toCSV(Ly){const q=v=>{v=v??'';v=String(v);return /[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
  return '﻿'+[['WKT',...Ly.fields].map(q).join(','),...Ly.features.map(f=>[wkt(f.geometry),...Ly.fields.map(k=>f.properties[k])].map(q).join(','))].join('\r\n')}
-async function save(name,data){
- if(dl){try{await dl.save({filename:name,data});toast('บันทึก '+name);return}catch(e){if(e&&e.code==='declined')return;if(e&&e.code==='rate_limited'){toast('รอสักครู่แล้วลองใหม่');return}}}
- if(window.top===window){const a=document.createElement('a');a.href=URL.createObjectURL(data instanceof Blob?data:new Blob([data]));a.download=name;document.body.appendChild(a);a.click();a.remove();return}
- toast('ดาวน์โหลดไม่ได้ในมุมมองนี้ — ใช้ “คัดลอก GeoJSON” แทน')}
-async function exportAs(kind){const Ly=active,base=Ly.name.replace(/\.[^.]+$/,'').replace(/[^\p{L}\p{N} _.-]/gu,'_')+'_edited',local=window.top===window&&!dl;
- if(kind==='geojson')return save(base+(local?'.geojson':'.json'),JSON.stringify(toFC(Ly)));
- if(kind==='csv')return save(base+'.csv',toCSV(Ly));
- if(kind==='kml'){if(local)return save(base+'.kml',toKML(Ly));const z=new JSZip();z.file(base+'.kml',toKML(Ly));return save(base+'_kml.zip',await z.generateAsync({type:'blob'}))}
+function save(name,data){const a=document.createElement('a');a.href=URL.createObjectURL(data instanceof Blob?data:new Blob([data]));a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+async function exportAs(kind){const Ly=active,base=Ly.name.replace(/\.[^.]+$/,'').replace(/[^\p{L}\p{N} _.-]/gu,'_')+'_edited';
+ const nPh=Ly.features.reduce((s,f)=>s+f.photos.length,0);
+ if(kind==='geojson'){save(base+'.geojson',JSON.stringify(toFC(Ly)));if(nPh)toast('Photos are not in plain GeoJSON — use “GeoJSON + photos (.zip)”',4500);return}
+ if(kind==='zip'){const z=new JSZip(),names=new Map(),safe=s=>s.replace(/[^\p{L}\p{N}_.-]/gu,'_');
+  for(const f of Ly.features){const arr=[];f.photos.forEach((p,i)=>{const nm=`photos/${f.fid}_${i+1}_${safe(p.name)}`;z.file(nm,p.data.split(',')[1],{base64:true});arr.push(nm)});if(arr.length)names.set(f,arr)}
+  z.file(base+'.geojson',JSON.stringify(toFC(Ly,names)));
+  z.file('README.txt','Open '+base+'.geojson in QGIS. Field PHOTOS lists the photo files (relative paths, separated by ;) in the photos folder.\nTo show them in QGIS: Layer Properties > Attributes Form > PHOTOS > Attachment (relative path).\n');
+  save(base+'_photos.zip',await z.generateAsync({type:'blob'}));return}
+ if(kind==='csv'){save(base+'.csv',toCSV(Ly));return}
+ if(kind==='kml'){save(base+'.kml',toKML(Ly));return}
  const txt=JSON.stringify(toFC(Ly));let ok=false;try{await navigator.clipboard.writeText(txt);ok=true}catch(e){}
- if(ok){toast('คัดลอก GeoJSON แล้ว — วางลงไฟล์ .geojson ได้เลย');return}
- const d=dialog('คัดลอก GeoJSON','<textarea readonly></textarea><small>กด Ctrl+A แล้ว Ctrl+C จากนั้นวางลงไฟล์ใหม่ชื่อ .geojson</small>');const t=d.querySelector('textarea');t.value=txt;t.focus();t.select()}
+ if(ok){toast('GeoJSON copied — paste it into a new .geojson file');return}
+ const d=dialog('Copy GeoJSON','<textarea readonly></textarea><small>Press Ctrl+A then Ctrl+C, and paste into a new file named .geojson</small>');const t=d.querySelector('textarea');t.value=txt;t.focus();t.select()}
 
 /* ---------- import ---------- */
 async function readFile(file){const n=file.name,ext=n.split('.').pop().toLowerCase();
@@ -293,29 +433,36 @@ async function readFile(file){const n=file.name,ext=n.split('.').pop().toLowerCa
   else if(ext==='kml')addKML(n,await file.text());
   else if(ext==='kmz'){const z=await JSZip.loadAsync(await file.arrayBuffer());
    const ks=Object.values(z.files).filter(f=>!f.dir&&/\.kml$/i.test(f.name)).sort((a,b)=>(/(^|\/)doc\.kml$/i.test(b.name))-(/(^|\/)doc\.kml$/i.test(a.name)));
-   if(!ks.length)throw Error('ไม่พบ .kml ใน KMZ (ไฟล์ข้างใน: '+Object.keys(z.files).slice(0,5).join(', ')+')');
+   if(!ks.length)throw Error('No .kml inside the KMZ');
    const all={type:'FeatureCollection',features:[]};let info=[];
    for(const k of ks){const fc=kmlToFC(await k.async('string'));all.features.push(...fc.features);info.push(k.name+': '+fc.features.length+(fc.diag?' '+fc.diag:''))}
-   if(!all.features.length)throw Error('ไม่พบ Placemark — '+info.join(' | '));addLayer(n,all)}
-  else if(ext==='zip'){let r=await shp(await file.arrayBuffer());(Array.isArray(r)?r:[r]).forEach(fc=>addLayer(fc.fileName||n,fc))}
+   if(!all.features.length)throw Error('No placemarks — '+info.join(' | '));addLayer(n,all)}
+  else if(ext==='zip'){const buf=await file.arrayBuffer(),z=await JSZip.loadAsync(buf.slice(0));
+   const gj=Object.values(z.files).find(f=>!f.dir&&/\.(geo)?json$/i.test(f.name));
+   if(gj){const j=JSON.parse(await gj.async('string')),dir=gj.name.includes('/')?gj.name.replace(/[^/]+$/,''):'';         // our "GeoJSON + photos" zip
+    for(const f of j.features||[]){const ph=f.properties&&f.properties.PHOTOS;if(!ph)continue;f._photos=[];
+     for(const p of String(ph).split(';').map(s=>s.trim()).filter(Boolean)){const e=z.file(dir+p)||z.file(p);if(e)f._photos.push({name:p.split('/').pop(),data:'data:image/jpeg;base64,'+await e.async('base64')})}
+     delete f.properties.PHOTOS}
+    addLayer(n.replace(/_photos\.zip$/i,''),j)}
+   else{let r=await shp(buf);(Array.isArray(r)?r:[r]).forEach(fc=>addLayer(fc.fileName||n,fc))}}
   else if(ext==='gpkg')await addGPKG(n,await file.arrayBuffer());
-  else toast('ไม่รองรับไฟล์ .'+ext)
- }catch(e){console.error(e);toast('อ่าน '+n+' ไม่ได้: '+(e.message||e),9000)}}
+  else toast('Unsupported file type .'+ext)
+ }catch(e){console.error(e);toast('Could not read '+n+': '+(e.message||e),9000)}}
 function kmlToFC(txt){
- txt=txt.replace(/^﻿/,'').replace(/<(\/?)kml:/g,'<$1');           // ArcGIS บางรุ่นใส่ prefix kml:
+ txt=txt.replace(/^﻿/,'').replace(/<(\/?)kml:/g,'<$1');           // some ArcGIS versions write a kml: prefix
  let doc=new DOMParser().parseFromString(txt,'text/xml');
  if(doc.getElementsByTagName('parsererror').length)doc=new DOMParser().parseFromString(txt,'text/html');
  const fc=toGeoJSON.kml(doc);
  fc.features=fc.features.filter(f=>f.geometry);
  fc.features.forEach(f=>{const p=f.properties||{};for(const k of Object.keys(p))if(/^(styleUrl|styleHash|styleMapHash|stroke.*|fill.*|icon.*|label.*)$/.test(k))delete p[k];
-  if(p.description&&/<td/i.test(p.description)&&Object.keys(p).length<=3){const d=new DOMParser().parseFromString(p.description,'text/html');   // ArcGIS เก็บ attribute เป็นตาราง HTML
+  if(p.description&&/<td/i.test(p.description)&&Object.keys(p).length<=3){const d=new DOMParser().parseFromString(p.description,'text/html');   // ArcGIS keeps attributes as an HTML table
    d.querySelectorAll('tr').forEach(tr=>{const c=tr.querySelectorAll('td,th');if(c.length===2){const k=c[0].textContent.trim(),v=c[1].textContent.trim();if(k&&!(k in p))p[k]=v===''||v==='<Null>'?null:(isNaN(+v)||/^0\d/.test(v)?v:+v)}});delete p.description}});
  if(!fc.features.length){const c=t=>doc.getElementsByTagName(t).length;fc.diag=`(Placemark ${c('Placemark')}, NetworkLink ${c('NetworkLink')}, GroundOverlay ${c('GroundOverlay')})`}
  return fc}
-function addKML(n,txt){const fc=kmlToFC(txt);if(!fc.features.length)throw Error('ไม่พบข้อมูล '+(fc.diag||''));addLayer(n,fc)}
+function addKML(n,txt){const fc=kmlToFC(txt);if(!fc.features.length)throw Error('No features found '+(fc.diag||''));addLayer(n,fc)}
 
 let SQLp=null;
-function loadSQL(){return SQLp||(SQLp=new Promise((ok,no)=>{toast('กำลังโหลดตัวอ่าน GeoPackage…');const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/sql-asm.js';s.onload=()=>initSqlJs().then(ok,no);s.onerror=()=>{SQLp=null;no(Error('โหลด sql.js ไม่ได้'))};document.head.appendChild(s)}))}
+function loadSQL(){return SQLp||(SQLp=new Promise((ok,no)=>{toast('Loading the GeoPackage reader…');const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/sql-asm.js';s.onload=()=>initSqlJs().then(ok,no);s.onerror=()=>{SQLp=null;no(Error('Could not load sql.js'))};document.head.appendChild(s)}))}
 function wkb(dv,o){const le=dv.getUint8(o)===1;o++;let t=dv.getUint32(o,le);o+=4;let z=!!(t&0x80000000),m=!!(t&0x40000000);t&=0xffff;
  if(t>3000){z=m=true;t-=3000}else if(t>2000){m=true;t-=2000}else if(t>1000){z=true;t-=1000}
  const dim=2+z+m,u=()=>{const v=dv.getUint32(o,le);o+=4;return v},pt=()=>{const p=[dv.getFloat64(o,le),dv.getFloat64(o+8,le)];o+=8*dim;return p},
@@ -323,7 +470,7 @@ function wkb(dv,o){const le=dv.getUint8(o)===1;o++;let t=dv.getUint32(o,le);o+=4
   sub=()=>{const n=u(),a=[];for(let i=0;i<n;i++){const r=wkb(dv,o);o=r.o;a.push(r.g)}return a};let g;
  switch(t){case 1:{const p=pt();g=isNaN(p[0])?null:{type:'Point',coordinates:p};break}case 2:g={type:'LineString',coordinates:pts()};break;case 3:g={type:'Polygon',coordinates:rings()};break;
   case 4:g={type:'MultiPoint',coordinates:sub().filter(Boolean).map(x=>x.coordinates)};break;case 5:g={type:'MultiLineString',coordinates:sub().map(x=>x.coordinates)};break;
-  case 6:g={type:'MultiPolygon',coordinates:sub().map(x=>x.coordinates)};break;case 7:g={type:'GeometryCollection',geometries:sub().filter(Boolean)};break;default:throw Error('ไม่รองรับเรขาคณิตชนิด '+t)}
+  case 6:g={type:'MultiPolygon',coordinates:sub().map(x=>x.coordinates)};break;case 7:g={type:'GeometryCollection',geometries:sub().filter(Boolean)};break;default:throw Error('Unsupported geometry type '+t)}
  return {g,o}}
 function gpkgGeom(b){if(!b||b.length<8||b[0]!==0x47||b[1]!==0x50)return null;const fl=b[3];if((fl>>4)&1)return null;
  const env=[0,32,48,48,64][(fl>>1)&7]||0;return wkb(new DataView(b.buffer,b.byteOffset,b.byteLength),8+env).g}
@@ -334,13 +481,13 @@ function projFor(srs){const {org,code,def}=srs;if(code===4326||code===4979||code
  if(c>=32701&&c<=32760)return proj4(`+proj=utm +zone=${c-32700} +south +datum=WGS84 +units=m +no_defs`,'EPSG:4326');
  if(c===24047||c===24048)return proj4(`+proj=utm +zone=${c-24000} +a=6377276.345 +rf=300.8017 +towgs84=204.4798,837.8940,294.7765,0,0,0,0 +units=m +no_defs`,'EPSG:4326');
  if(c===4240)return proj4('+proj=longlat +a=6377276.345 +rf=300.8017 +towgs84=204.4798,837.8940,294.7765,0,0,0,0 +no_defs','EPSG:4326');
- if(def&&def!=='undefined')return proj4(def,'EPSG:4326');throw Error('ไม่รู้จักระบบพิกัด '+org+':'+code)}
+ if(def&&def!=='undefined')return proj4(def,'EPSG:4326');throw Error('Unknown coordinate system '+org+':'+code)}
 function reproj(g,P){if(!g||!P)return g;const f=a=>typeof a[0]==='number'?P.forward([a[0],a[1]]):a.map(f);
  return g.type==='GeometryCollection'?{...g,geometries:g.geometries.map(x=>reproj(x,P))}:{...g,coordinates:f(g.coordinates)}}
 async function addGPKG(n,buf){const SQL=await loadSQL(),db=new SQL.Database(new Uint8Array(buf));
  try{const q=(s,p)=>{const st=db.prepare(s);if(p)st.bind(p);const r=[];while(st.step())r.push(st.getAsObject());st.free();return r};
   const tabs=q("SELECT c.table_name t,g.column_name gc,g.srs_id s FROM gpkg_contents c LEFT JOIN gpkg_geometry_columns g ON g.table_name=c.table_name WHERE c.data_type IN ('features','attributes')");
-  if(!tabs.length)throw Error('ไม่มีตารางข้อมูลใน GeoPackage');
+  if(!tabs.length)throw Error('No data tables in the GeoPackage');
   for(const {t,gc,s} of tabs){let P=null;
    if(gc){const r=q('SELECT organization org,organization_coordsys_id code,definition def FROM gpkg_spatial_ref_sys WHERE srs_id=?',[s])[0];if(r)P=projFor(r)}
    const feats=q(`SELECT * FROM "${t.replace(/"/g,'""')}"`).map(row=>{const props={};let geom=null;
@@ -348,7 +495,6 @@ async function addGPKG(n,buf){const SQL=await loadSQL(),db=new SQL.Database(new 
     return {type:'Feature',properties:props,geometry:geom}});
    addLayer(tabs.length>1?n+' › '+t:t,{features:feats})}
  }finally{db.close()}}
-
 $('#openBtn').onclick=()=>$('#file').click();
 $('#file').onchange=e=>{[...e.target.files].forEach(readFile);e.target.value=''};
 const dr=$('#drop');
@@ -362,22 +508,8 @@ grip.addEventListener('pointerdown',e=>{grip.setPointerCapture(e.pointerId);cons
  grip.onpointermove=mv;grip.onpointerup=()=>{grip.onpointermove=null}});
 new ResizeObserver(()=>map.invalidateSize()).observe($('#map'));
 
-/* sample: made-up demo data around Bangkok */
-$('#sample').onclick=()=>{const b=(x,y,w,h)=>[[[x,y],[x+w,y],[x+w,y+h],[x,y+h],[x,y]]];
- addLayer('ตัวอย่าง_อาคาร (สมมติ)',{features:[
-  {properties:{BL_ID:'B001',BL_USE:'1100',BL_FLOOR:2,BL_OWNER:'เอกชน'},geometry:{type:'Polygon',coordinates:b(100.5012,13.7561,.0004,.0003)}},
-  {properties:{BL_ID:'B002',BL_USE:'2100',BL_FLOOR:5,BL_OWNER:'รัฐ'},geometry:{type:'Polygon',coordinates:b(100.5020,13.7563,.0006,.0004)}},
-  {properties:{BL_ID:'B003',BL_USE:'1100',BL_FLOOR:1,BL_OWNER:null},geometry:{type:'Polygon',coordinates:b(100.5011,13.7555,.0003,.0004)}},
-  {properties:{BL_ID:'B004',BL_USE:'3200',BL_FLOOR:3,BL_OWNER:'เอกชน'},geometry:{type:'Polygon',coordinates:b(100.5018,13.7554,.0005,.0003)}}]});
- addLayer('ตัวอย่าง_ถนน (สมมติ)',{features:[{properties:{RD_NAME:'ซอยตัวอย่าง 1',WIDTH_M:6},geometry:{type:'LineString',coordinates:[[100.5005,13.7560],[100.5030,13.7560]]}},
-  {properties:{RD_NAME:'ซอยตัวอย่าง 2',WIDTH_M:4},geometry:{type:'LineString',coordinates:[[100.5016,13.7550],[100.5016,13.7570]]}}]});
- addLayer('ตัวอย่าง_จุด (สมมติ)',{features:[{properties:{NAME:'เสาไฟ 1',TYPE:'pole'},geometry:{type:'Point',coordinates:[100.5014,13.7559]}},
-  {properties:{NAME:'ป้ายรถเมล์',TYPE:'bus'},geometry:{type:'Point',coordinates:[100.5026,13.7561]}}]})};
-
 window.addEventListener('beforeunload',e=>{if(layers.some(l=>l.dirty.size)){e.preventDefault();e.returnValue=''}});
-document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='z'&&!e.target.matches('input,textarea')){e.preventDefault();doUndo()}});
-renderLayers();renderTable();
-(async()=>{try{if(window.claude&&claude.use)dl=await claude.use('downloads')}catch(e){}})();
+renderLayers();renderTable();renderDrawbar();
 }
 </script>
 </body>
